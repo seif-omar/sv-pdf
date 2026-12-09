@@ -140,3 +140,9 @@ footer { margin-top: 16px; }
 .login-card .or{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:12px 0 10px;color:var(--muted);font-size:12.5px;line-height:1}
 .login-card .or::before,.login-card .or::after{content:'';flex:1 1 0;min-width:20px;height:1px;background:var(--line)}
 .login-card .btn.wide{margin-top:2px}
+.login-card .gstat{font-size:12.5px;line-height:1.35;color:var(--sky);text-align:center}
+.login-card .gstat:not(:empty){margin-top:10px}
+.login-card .gstat.bad{color:var(--rose)}
+.login-card .gstat .raw{display:block;margin-top:2px;font-size:11.5px;opacity:.85;text-align:center}
+.login-card .galt{display:block;margin-top:8px;font-size:11.5px;line-height:1.35;color:var(--muted);text-align:center;text-decoration:underline;word-break:break-word}
+.login-card .galt:hover{color:var(--sky)}
