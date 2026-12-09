@@ -17,6 +17,7 @@ const T = {
   en: {
     title: 'SV PDF', sub: 'Users, satisfaction, versions and features',
     login: 'Sign in', email: 'Email', pass: 'Password', sublogin: 'Private. Sign in with your admin account.',
+    google: 'Sign in with Google', or: 'or',
     all: 'All', windows: 'Windows', android: 'Android', refresh: 'Refresh', out: 'Sign out',
     live: 'live now', users: 'Users', dau: 'Daily', wau: 'Weekly', mau: 'Monthly', new7: 'New this week',
     ratings: 'Rating', avg: 'average', count: 'ratings', guests: 'guest devices',
@@ -38,6 +39,7 @@ const T = {
   ar: {
     title: 'SV PDF', sub: 'المستخدمون والرضا والإصدارات والمزايا',
     login: 'تسجيل الدخول', email: 'البريد', pass: 'كلمة المرور', sublogin: 'خاص. سجّل بحساب المدير.',
+    google: 'الدخول بجوجل', or: 'أو',
     all: 'الكل', windows: 'ويندوز', android: 'أندرويد', refresh: 'تحديث', out: 'خروج',
     live: 'متصل الآن', users: 'المستخدمون', dau: 'يومي', wau: 'أسبوعي', mau: 'شهري', new7: 'جديد هذا الأسبوع',
     ratings: 'التقييم', avg: 'المتوسط', count: 'تقييم', guests: 'أجهزة بلا حساب',
@@ -341,6 +343,7 @@ function applyLang() {
   document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
   const set = (sel, txt) => { const n = $(sel); if (n) n.textContent = txt; };
   set('#lg-title', t('title')); set('#lg-sub', t('sublogin')); set('#lg-email-l', t('email')); set('#lg-pass-l', t('pass')); set('#lg-go', t('login'));
+  set('#lg-google', t('google')); set('#lg-or', t('or'));
   set('#h-title', t('title')); set('#h-sub', t('sub')); set('#t-sat', t('sat')); set('#t-stars', t('stars'));
   set('#t-users', t('readers')); set('#t-plat', t('plat')); set('#t-ver', t('ver')); set('#t-feat', t('feat'));
   set('#t-speed', t('speed')); set('#t-targets', t('targets')); set('#t-comments', t('comments')); set('#t-ann', t('ann'));
@@ -375,6 +378,11 @@ function signOut() {
 
 /* ---------------- wiring ---------------- */
 function wire() {
+  $('#lg-google').addEventListener('click', () => {
+    if (!isLive()) return;
+    LIVE = LIVE || window.createLive(CFG);
+    window.location.href = LIVE.googleUrl(location.origin + location.pathname);
+  });
   $('#lg-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('#lg-err').textContent = '';
@@ -422,7 +430,24 @@ function wire() {
 
 (async function start() {
   wire(); applyLang();
-  if (isLive()) { S.token = ''; }
+  if (isLive()) {
+    S.token = '';
+    // back from Google: the session is in the fragment
+    if (/access_token=/.test(location.hash)) {
+      LIVE = window.createLive(CFG);
+      const r = await LIVE.resume();
+      if (r.ok) {
+        localStorage.setItem('svpdf.dash.who', JSON.stringify(r.user));
+        $('#login').classList.add('hidden'); $('#main').classList.remove('hidden');
+        await load();
+        if (S.data) { clearInterval(S.timer); S.timer = setInterval(load, 30000); }
+        return;
+      }
+      $('#login').classList.remove('hidden');
+      $('#lg-err').textContent = r.error === 'not_admin' ? t('notAdmin') : t('badCreds');
+      return;
+    }
+  }
   if (S.token && !isLive()) {
     $('#login').classList.add('hidden'); $('#main').classList.remove('hidden');
     await load();
