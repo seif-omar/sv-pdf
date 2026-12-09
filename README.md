@@ -47,7 +47,7 @@ This repository holds the SV PDF website, the home page and the privacy policy, 
 
 ## Contact
 
-seifomar1152007@gmail.com
+svpdf.app@gmail.com
 
 ## بالعربية
 
@@ -55,4 +55,4 @@ SV PDF قارئ ملفات PDF لأندرويد وويندوز، صُنع للق
 
 الحساب اختياري، ولا يوجد إلا لمزامنة قراءتك بين أجهزتك؛ وبدونه لا يخرج عن جهازك شيء. والتطبيق يُثبَّت مباشرة، لا من Google Play ولا من متجر Microsoft.
 
-الموقع: https://seif-omar.github.io/sv-pdf/ — سياسة الخصوصية: https://seif-omar.github.io/sv-pdf/privacy.html — للتواصل: seifomar1152007@gmail.com
+الموقع: https://seif-omar.github.io/sv-pdf/ — سياسة الخصوصية: https://seif-omar.github.io/sv-pdf/privacy.html — للتواصل: svpdf.app@gmail.com
