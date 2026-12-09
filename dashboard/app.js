@@ -18,6 +18,16 @@ const T = {
     title: 'SV PDF', sub: 'Users, satisfaction, versions and features',
     login: 'Sign in', email: 'Email', pass: 'Password', sublogin: 'Private. Sign in with your admin account.',
     google: 'Sign in with Google', or: 'or',
+    gRedirecting: 'Taking you to Google...',
+    gChecking: 'Checking your Google account...',
+    gFallback: 'Open the Google sign-in page directly',
+    gStuck: 'The page did not move. Use the link below.',
+    gBlocked: 'Google blocked the sign-in because this page was opened inside another app. Open the dashboard in Chrome or Safari and try again.',
+    gDenied: 'Google refused the sign-in for that account. If the Google project is still in testing, add that account as a test user, then try again.',
+    gRedirectUri: 'Google rejected the return address for this app (redirect_uri_mismatch).',
+    gRedirectNotAllowed: 'Supabase rejected the return address for this page.',
+    gNoSession: 'Google sent you back without a session. Try again, or use the link below.',
+    gFailed: 'Google sign-in did not finish.',
     all: 'All', windows: 'Windows', android: 'Android', refresh: 'Refresh', out: 'Sign out',
     live: 'live now', users: 'Users', dau: 'Daily', wau: 'Weekly', mau: 'Monthly', new7: 'New this week',
     ratings: 'Rating', avg: 'average', count: 'ratings', guests: 'guest devices',
@@ -40,6 +50,16 @@ const T = {
     title: 'SV PDF', sub: 'المستخدمون والرضا والإصدارات والمزايا',
     login: 'تسجيل الدخول', email: 'البريد', pass: 'كلمة المرور', sublogin: 'خاص. سجّل بحساب المدير.',
     google: 'الدخول بجوجل', or: 'أو',
+    gRedirecting: 'جارٍ تحويلك إلى جوجل...',
+    gChecking: 'جارٍ التحقق من حساب جوجل...',
+    gFallback: 'افتح صفحة الدخول بجوجل مباشرة',
+    gStuck: 'لم تنتقل الصفحة. استخدم الرابط أدناه.',
+    gBlocked: 'منع جوجل الدخول لأن الصفحة مفتوحة داخل تطبيق آخر. افتح اللوحة في كروم أو سفاري وحاول مرة أخرى.',
+    gDenied: 'رفض جوجل الدخول لهذا الحساب. إن كان مشروع جوجل ما زال في وضع الاختبار، أضف هذا الحساب كمستخدم تجريبي ثم حاول مرة أخرى.',
+    gRedirectUri: 'رفض جوجل عنوان العودة لهذا التطبيق (redirect_uri_mismatch).',
+    gRedirectNotAllowed: 'رفض سوبابيز عنوان العودة لهذه الصفحة.',
+    gNoSession: 'أعادك جوجل دون جلسة. حاول مرة أخرى أو استخدم الرابط أدناه.',
+    gFailed: 'لم يكتمل الدخول بجوجل.',
     all: 'الكل', windows: 'ويندوز', android: 'أندرويد', refresh: 'تحديث', out: 'خروج',
     live: 'متصل الآن', users: 'المستخدمون', dau: 'يومي', wau: 'أسبوعي', mau: 'شهري', new7: 'جديد هذا الأسبوع',
     ratings: 'التقييم', avg: 'المتوسط', count: 'تقييم', guests: 'أجهزة بلا حساب',
@@ -87,6 +107,51 @@ const COLORS = ['#38BDF8', '#A78BFA', '#34D399', '#FBBF24', '#FB7185', '#60A5FA'
 const CFG = window.SVPDF_CONFIG || { mode: 'local' };
 let LIVE = null;
 const isLive = () => CFG.mode === 'supabase' && !!window.createLive;
+
+/* ---------------- Google sign-in state ---------------- */
+// Every way this can go wrong has to end in words on the card, never a silent no-op.
+let gstat = null;                 // { key, arg, bad }, kept so a language switch redraws it
+function drawGstat() {
+  const n = $('#lg-gstat');
+  if (!n) return;
+  n.className = 'gstat' + (gstat && gstat.bad ? ' bad' : '');
+  n.textContent = gstat ? t(gstat.key) : '';
+  if (gstat && gstat.arg) {
+    // the provider's own words, kept on their own line and left-to-right so they do not
+    // scramble the Arabic sentence around them
+    const raw = el('span', { class: 'raw', dir: 'ltr' });
+    raw.textContent = '(' + gstat.arg + ')';
+    n.append(raw);
+  }
+}
+function setGstat(key, arg, bad) { gstat = key ? { key, arg: String(arg || ''), bad: !!bad } : null; drawGstat(); }
+function cleanUrl() { try { history.replaceState(null, '', location.pathname); } catch {} }
+const shortRaw = (s) => String(s || '').slice(0, 140);
+// What the provider handed back: tokens in the fragment, a code in the query, or an error.
+function readReturn() {
+  const h = new URLSearchParams(String(location.hash || '').replace(/^#/, ''));
+  const q = new URLSearchParams(String(location.search || '').replace(/^\?/, ''));
+  const pick = (k) => h.get(k) || q.get(k) || '';
+  return { token: pick('access_token'), code: pick('code'), error: pick('error') || pick('error_code'), errCode: pick('error_code'), desc: pick('error_description') || pick('msg') || '' };
+}
+function googleErrorKey(err, desc) {
+  const s = (String(err || '') + ' ' + String(desc || '')).toLowerCase();
+  if (s.includes('useragent') || s.includes('disallowed') || s.includes('may not be secure') || s.includes('webview')) return 'gBlocked';
+  if (s.includes('access_denied')) return 'gDenied';
+  if (s.includes('redirect_uri_mismatch')) return 'gRedirectUri';
+  if (s.includes('redirect') && (s.includes('not allowed') || s.includes('invalid'))) return 'gRedirectNotAllowed';
+  return 'gFailed';
+}
+// PKCE: without it Supabase can hand back a ?code= this page has no way to swap for a session.
+async function pkcePair() {
+  try {
+    const b64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const verifier = b64(crypto.getRandomValues(new Uint8Array(32)));
+    const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    return { verifier, challenge };
+  } catch { return null; }
+}
+const googleRedirect = () => location.origin + location.pathname;
 
 async function dataLogin(email, password) {
   if (isLive()) {
@@ -343,7 +408,9 @@ function applyLang() {
   document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
   const set = (sel, txt) => { const n = $(sel); if (n) n.textContent = txt; };
   set('#lg-title', t('title')); set('#lg-sub', t('sublogin')); set('#lg-email-l', t('email')); set('#lg-pass-l', t('pass')); set('#lg-go', t('login'));
-  set('#lg-google', t('google')); set('#lg-or', t('or'));
+  set('#lg-google', t('google')); set('#lg-or', t('or')); set('#lg-google-link', t('gFallback'));
+  const gl = $('#lg-google-link'); if (gl) gl.classList.toggle('hidden', !isLive());
+  drawGstat();
   set('#h-title', t('title')); set('#h-sub', t('sub')); set('#t-sat', t('sat')); set('#t-stars', t('stars'));
   set('#t-users', t('readers')); set('#t-plat', t('plat')); set('#t-ver', t('ver')); set('#t-feat', t('feat'));
   set('#t-speed', t('speed')); set('#t-targets', t('targets')); set('#t-comments', t('comments')); set('#t-ann', t('ann'));
@@ -378,10 +445,18 @@ function signOut() {
 
 /* ---------------- wiring ---------------- */
 function wire() {
-  $('#lg-google').addEventListener('click', () => {
-    if (!isLive()) return;
+  $('#lg-google').addEventListener('click', async () => {
+    if (!isLive()) { setGstat('gFailed'); return; }
     LIVE = LIVE || window.createLive(CFG);
-    window.location.href = LIVE.googleUrl(location.origin + location.pathname);
+    const link = $('#lg-google-link');
+    setGstat('gRedirecting');
+    const p = await pkcePair();
+    try { if (p) sessionStorage.setItem('svpdf.pkce', p.verifier); else sessionStorage.removeItem('svpdf.pkce'); } catch {}
+    const target = LIVE.googleUrl(googleRedirect(), p && p.challenge);
+    if (link) link.href = target;
+    window.location.href = target;
+    // if the navigation never happens, say so instead of leaving a dead button
+    setTimeout(() => { if (document.visibilityState !== 'hidden') setGstat('gStuck', '', true); }, 3500);
   });
   $('#lg-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -430,30 +505,55 @@ function wire() {
 
 (async function start() {
   wire(); applyLang();
-  if (isLive()) {
-    S.token = '';
-    // back from Google: the session is in the fragment
-    if (/access_token=/.test(location.hash)) {
-      LIVE = window.createLive(CFG);
-      const r = await LIVE.resume();
-      if (r.ok) {
-        localStorage.setItem('svpdf.dash.who', JSON.stringify(r.user));
-        $('#login').classList.add('hidden'); $('#main').classList.remove('hidden');
-        await load();
-        if (S.data) { clearInterval(S.timer); S.timer = setInterval(load, 30000); }
-        return;
-      }
-      $('#login').classList.remove('hidden');
-      $('#lg-err').textContent = r.error === 'not_admin' ? t('notAdmin') : t('badCreds');
-      return;
+  const showCard = () => { $('#main').classList.add('hidden'); $('#login').classList.remove('hidden'); };
+
+  if (!isLive()) {
+    if (S.token) {
+      $('#login').classList.add('hidden'); $('#main').classList.remove('hidden');
+      await load();
+      if (S.data) { clearInterval(S.timer); S.timer = setInterval(load, 30000); }
+      else { showCard(); }
+    } else {
+      showCard();
     }
+    return;
   }
-  if (S.token && !isLive()) {
-    $('#login').classList.add('hidden'); $('#main').classList.remove('hidden');
-    await load();
-    if (S.data) { clearInterval(S.timer); S.timer = setInterval(load, 30000); }
-    else { $('#main').classList.add('hidden'); $('#login').classList.remove('hidden'); }
-  } else {
-    $('#login').classList.remove('hidden');
+
+  LIVE = window.createLive(CFG);
+  const glink = $('#lg-google-link');
+  if (glink) glink.href = LIVE.googleUrl(googleRedirect());
+
+  const enter = async (r) => {
+    if (r.ok) {
+      localStorage.setItem('svpdf.dash.who', JSON.stringify(r.user));
+      cleanUrl(); setGstat('');
+      $('#login').classList.add('hidden'); $('#main').classList.remove('hidden');
+      await load();
+      if (S.data) { clearInterval(S.timer); S.timer = setInterval(load, 30000); return; }
+      showCard(); setGstat('loadErr', '', true); return;
+    }
+    cleanUrl(); showCard();
+    if (r.error === 'not_admin') setGstat('notAdmin', '', true);
+    else if (r.error === 'profile_unreadable') setGstat('gFailed', 'no profile row', true);
+    else if (r.error === 'session_invalid') setGstat('gFailed', 'session rejected', true);
+    else setGstat('gFailed', shortRaw(r.error), true);
+  };
+
+  // back from Google: an error, a token in the fragment, or a code in the query
+  const ret = readReturn();
+  if (ret.error) {
+    cleanUrl(); showCard();
+    setGstat(googleErrorKey(ret.error + ' ' + ret.errCode, ret.desc), shortRaw(ret.desc || ret.error), true);
+    return;
   }
+  if (ret.token) { setGstat('gChecking'); await enter(await LIVE.resume()); return; }
+  if (ret.code) {
+    let verifier = '';
+    try { verifier = sessionStorage.getItem('svpdf.pkce') || ''; sessionStorage.removeItem('svpdf.pkce'); } catch {}
+    if (!verifier) { cleanUrl(); showCard(); setGstat('gNoSession', '', true); return; }
+    setGstat('gChecking');
+    await enter(await LIVE.exchange(ret.code, verifier));
+    return;
+  }
+  showCard();
 })();
