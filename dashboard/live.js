@@ -42,22 +42,24 @@ function createLive(cfg) {
   }
 
   // Google sign-in: the browser goes to Supabase's authorize endpoint, Supabase runs the
-  // Google handshake, and the answer comes back to this page as #access_token=...
-  function googleUrl(redirectTo) {
+  // Google handshake, and the answer comes back either as #access_token=... or, when the page
+  // sends a PKCE challenge, as ?code=... for the page to swap for a session.
+  function googleUrl(redirectTo, challenge) {
     const u = new URL(url + '/auth/v1/authorize');
     u.searchParams.set('provider', 'google');
     u.searchParams.set('redirect_to', redirectTo);
+    if (challenge) {
+      u.searchParams.set('code_challenge', challenge);
+      u.searchParams.set('code_challenge_method', 's256');
+    }
     return u.toString();
   }
 
-  // Coming back from Google: take the token out of the fragment, check who it is and whether
-  // that account is an admin, and clean the address bar so the token is not left in history.
-  async function resume() {
-    const h = new URLSearchParams(String(location.hash || '').replace(/^#/, ''));
-    const t = h.get('access_token');
-    if (!t) return { ok: false, error: 'no_token' };
-    token = t;
-    const meR = await req('GET', '/auth/v1/user', undefined, { authorization: 'Bearer ' + t });
+  // Shared tail of both return paths: hold the session, ask the database who this is and
+  // whether that account is an admin.
+  async function adopt(tok) {
+    token = tok;
+    const meR = await req('GET', '/auth/v1/user', undefined, { authorization: 'Bearer ' + tok });
     if (!meR.ok) return { ok: false, error: 'session_invalid' };
     const prof = await rest('/profiles?select=id,email,display_name&limit=1');
     const row = Array.isArray(prof.body) ? prof.body[0] : null;
@@ -66,8 +68,27 @@ function createLive(cfg) {
     if (!adm.ok) return { ok: false, error: 'profile_unreadable' };
     if (adm.body !== true) return { ok: false, error: 'not_admin' };
     me = row;
-    try { history.replaceState(null, '', location.pathname + location.search); } catch {}
     return { ok: true, user: row };
+  }
+
+  // Coming back from Google with the session in the fragment.
+  async function resume() {
+    const h = new URLSearchParams(String(location.hash || '').replace(/^#/, ''));
+    const t = h.get('access_token');
+    if (!t) return { ok: false, error: 'no_token' };
+    const r = await adopt(t);
+    if (r.ok) { try { history.replaceState(null, '', location.pathname + location.search); } catch {} }
+    return r;
+  }
+
+  // Coming back with ?code=: swap it for a session using the verifier the page kept.
+  async function exchange(code, verifier) {
+    const r = await req('POST', '/auth/v1/token?grant_type=pkce', { auth_code: code, code_verifier: verifier }, { authorization: 'Bearer ' + anonKey });
+    if (!r.ok || !r.body.access_token) {
+      const why = (r.body && (r.body.error_description || r.body.msg || r.body.error)) || '';
+      return { ok: false, error: why || 'exchange_failed' };
+    }
+    return adopt(r.body.access_token);
   }
 
   const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -168,7 +189,7 @@ function createLive(cfg) {
     return { ok: r.ok, status: r.status };
   }
 
-  return { login, googleUrl, resume, overview, announcements, createAnnouncement, setPublished, who: () => me, source: 'supabase' };
+  return { login, googleUrl, resume, exchange, overview, announcements, createAnnouncement, setPublished, who: () => me, source: 'supabase' };
 }
 
 window.createLive = createLive;
