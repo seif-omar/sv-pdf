@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>SV PDF Dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="login" class="login hidden">
+  <div class="login-card">
+    <div class="logo">SV</div>
+    <h1 id="lg-title">SV PDF Dashboard</h1>
+    <p class="muted" id="lg-sub">Private. Sign in with your admin account.</p>
+    <form id="lg-form">
+      <label for="lg-email" id="lg-email-l">Email</label>
+      <input id="lg-email" type="email" autocomplete="username" dir="ltr" required>
+      <label for="lg-pass" id="lg-pass-l">Password</label>
+      <input id="lg-pass" type="password" autocomplete="current-password" dir="ltr" required>
+      <div class="err" id="lg-err"></div>
+      <button class="btn primary wide" type="submit" id="lg-go">Sign in</button>
+    </form>
+  </div>
+</div>
+
+<div id="main" class="wrap hidden">
+  <header class="top">
+    <div class="logo sm">SV</div>
+    <div class="brand">
+      <h1 id="h-title">SV PDF</h1>
+      <p id="h-sub" class="muted">Users, satisfaction, versions and features</p>
+    </div>
+    <div class="spacer"></div>
+    <span class="pill" id="live-pill"><i class="dot"></i><span id="h-live">—</span></span>
+    <div class="seg" id="range">
+      <button data-days="7">7d</button>
+      <button data-days="30" class="on">30d</button>
+      <button data-days="90">90d</button>
+    </div>
+    <div class="seg" id="platform">
+      <button data-plat="all" class="on" id="pl-all">All</button>
+      <button data-plat="windows" id="pl-win">Windows</button>
+      <button data-plat="android" id="pl-and">Android</button>
+    </div>
+    <button class="btn" id="lang">ع</button>
+    <button class="btn" id="refresh" title="Refresh">↻</button>
+    <button class="btn" id="out" title="Sign out">⏻</button>
+  </header>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="grid">
+    <article class="card span2" id="card-satisfaction">
+      <h2 id="t-sat">Satisfaction</h2>
+      <div class="row">
+        <div class="gauge-wrap"><svg id="gauge" viewBox="0 0 200 200"></svg></div>
+        <div class="stack" id="sat-side"></div>
+      </div>
+    </article>
+
+    <article class="card" id="card-stars">
+      <h2 id="t-stars">Star distribution</h2>
+      <div id="stars"></div>
+    </article>
+
+    <article class="card span2" id="card-users">
+      <h2 id="t-users">Readers over time</h2>
+      <svg id="line" viewBox="0 0 600 200" preserveAspectRatio="none"></svg>
+      <div class="legend" id="line-legend"></div>
+    </article>
+
+    <article class="card" id="card-platforms">
+      <h2 id="t-plat">Platforms</h2>
+      <div class="row">
+        <div class="donut-wrap"><svg id="donut-plat" viewBox="0 0 160 160"></svg></div>
+        <div class="stack" id="plat-legend"></div>
+      </div>
+    </article>
+
+    <article class="card" id="card-versions">
+      <h2 id="t-ver">Version adoption</h2>
+      <div id="versions"></div>
+    </article>
+
+    <article class="card" id="card-features">
+      <h2 id="t-feat">Feature usage</h2>
+      <div id="features"></div>
+    </article>
+
+    <article class="card" id="card-speed">
+      <h2 id="t-speed">Speed</h2>
+      <div class="stack" id="speed"></div>
+    </article>
+
+    <article class="card" id="card-targets">
+      <h2 id="t-targets">Targets</h2>
+      <div class="rings" id="targets"></div>
+    </article>
+
+    <article class="card span2" id="card-comments">
+      <h2 id="t-comments">What readers wrote</h2>
+      <div class="comments" id="comments"></div>
+    </article>
+
+    <article class="card" id="card-announce">
+      <h2 id="t-ann">Announcements</h2>
+      <form id="ann-form" class="ann-form">
+        <input id="ann-title" placeholder="Title" maxlength="120" required>
+        <textarea id="ann-body" placeholder="Message to your readers" rows="3" maxlength="4000" required></textarea>
+        <div class="seg small" id="ann-plat">
+          <button type="button" data-plat="all" class="on" id="ap-all">All</button>
+          <button type="button" data-plat="windows" id="ap-win">Windows</button>
+          <button type="button" data-plat="android" id="ap-and">Android</button>
+        </div>
+        <input id="ann-minver" placeholder="Min version (optional) e.g. 1.5.0" dir="ltr">
+        <button class="btn primary" type="submit" id="ann-go">Save draft</button>
+        <span class="muted small" id="ann-msg"></span>
+      </form>
+      <div class="ann-list" id="ann-list"></div>
+    </article>
+  </section>
+
+  <footer id="foot" class="muted small"></footer>
+</div>
+<script src="config.js"></script>
+<script src="live.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
