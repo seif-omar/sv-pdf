@@ -41,6 +41,35 @@ function createLive(cfg) {
     return { ok: true, user: row };
   }
 
+  // Google sign-in: the browser goes to Supabase's authorize endpoint, Supabase runs the
+  // Google handshake, and the answer comes back to this page as #access_token=...
+  function googleUrl(redirectTo) {
+    const u = new URL(url + '/auth/v1/authorize');
+    u.searchParams.set('provider', 'google');
+    u.searchParams.set('redirect_to', redirectTo);
+    return u.toString();
+  }
+
+  // Coming back from Google: take the token out of the fragment, check who it is and whether
+  // that account is an admin, and clean the address bar so the token is not left in history.
+  async function resume() {
+    const h = new URLSearchParams(String(location.hash || '').replace(/^#/, ''));
+    const t = h.get('access_token');
+    if (!t) return { ok: false, error: 'no_token' };
+    token = t;
+    const meR = await req('GET', '/auth/v1/user', undefined, { authorization: 'Bearer ' + t });
+    if (!meR.ok) return { ok: false, error: 'session_invalid' };
+    const prof = await rest('/profiles?select=id,email,display_name&limit=1');
+    const row = Array.isArray(prof.body) ? prof.body[0] : null;
+    if (!prof.ok || !row) return { ok: false, error: 'profile_unreadable' };
+    const adm = await req('POST', '/rest/v1/rpc/is_admin', {});
+    if (!adm.ok) return { ok: false, error: 'profile_unreadable' };
+    if (adm.body !== true) return { ok: false, error: 'not_admin' };
+    me = row;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+    return { ok: true, user: row };
+  }
+
   const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
   const day = (s) => String(s).slice(0, 10);
 
@@ -139,7 +168,7 @@ function createLive(cfg) {
     return { ok: r.ok, status: r.status };
   }
 
-  return { login, overview, announcements, createAnnouncement, setPublished, who: () => me, source: 'supabase' };
+  return { login, googleUrl, resume, overview, announcements, createAnnouncement, setPublished, who: () => me, source: 'supabase' };
 }
 
 window.createLive = createLive;
