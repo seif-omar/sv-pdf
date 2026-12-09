@@ -137,6 +137,6 @@ footer { margin-top: 16px; }
   .span2 { grid-column: span 1; }
 }
 
-.login-card .or{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:12px 0 10px;color:var(--sec);font-size:12.5px;line-height:1}
-.login-card .or::before,.login-card .or::after{content:'';flex:1 1 0;min-width:20px;height:1px;background:var(--border)}
+.login-card .or{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:12px 0 10px;color:var(--muted);font-size:12.5px;line-height:1}
+.login-card .or::before,.login-card .or::after{content:'';flex:1 1 0;min-width:20px;height:1px;background:var(--line)}
 .login-card .btn.wide{margin-top:2px}
