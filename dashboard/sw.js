@@ -3,12 +3,20 @@
 // entirely to the network, so the admin sign-in behaves exactly as it does in a normal tab.
 // A navigation that carries an OAuth answer (?code=... or ?error=...) is never touched either:
 // the page itself has to read that URL.
-const CACHE = 'svpdf-dashboard-v2';
+//
+// v3: scripts and styles are fetched network-first, and the install step revalidates every shell
+// file, so a fixed deploy is never pinned behind an old copy in the HTTP cache.
+const CACHE = 'svpdf-dashboard-v3';
 const SHELL = ['./', './index.html', './style.css', './config.js', './live.js', './app.js',
   './manifest.webmanifest', './icon.svg'];
+const NETWORK_FIRST = /\.(?:js|css)$/i;
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -36,6 +44,18 @@ self.addEventListener('fetch', (event) => {
           return r;
         })
         .catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
+
+  if (NETWORK_FIRST.test(url.pathname)) {
+    event.respondWith(
+      fetch(req)
+        .then((r) => {
+          if (r && r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {}); }
+          return r;
+        })
+        .catch(() => caches.match(req))
     );
     return;
   }
