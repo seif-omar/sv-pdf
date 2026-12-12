@@ -3,7 +3,7 @@
 // entirely to the network, so the admin sign-in behaves exactly as it does in a normal tab.
 const CACHE = 'svpdf-dashboard-v1';
 const SHELL = ['./', './index.html', './style.css', './config.js', './live.js', './app.js',
-  './manifest.webmanifest', './icon.svg', './apple-touch-icon.png'];
+  './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
