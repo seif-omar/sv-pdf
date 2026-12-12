@@ -1,7 +1,9 @@
 // SV PDF dashboard service worker.
 // Caches only the dashboard's own shell. Anything cross-origin (Supabase, Google sign-in) is left
 // entirely to the network, so the admin sign-in behaves exactly as it does in a normal tab.
-const CACHE = 'svpdf-dashboard-v1';
+// A navigation that carries an OAuth answer (?code=... or ?error=...) is never touched either:
+// the page itself has to read that URL.
+const CACHE = 'svpdf-dashboard-v2';
 const SHELL = ['./', './index.html', './style.css', './config.js', './live.js', './app.js',
   './manifest.webmanifest', './icon.svg'];
 
@@ -22,7 +24,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   let url;
   try { url = new URL(req.url); } catch (e) { return; }
-  if (url.origin !== self.location.origin) return;   // Supabase / Google: never cached, never intercepted
+  if (url.origin !== self.location.origin) return;
+  if (url.search && (url.searchParams.has('code') || url.searchParams.has('error'))) return;
 
   if (req.mode === 'navigate') {
     event.respondWith(
